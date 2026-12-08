@@ -84,7 +84,6 @@ CLI may be extended even more with arbitrary options, if required. In such case 
 # extern crate clap;
 # extern crate cucumber;
 # extern crate futures;
-# extern crate humantime;
 # extern crate tokio;
 #
 # use std::time::Duration;
@@ -133,7 +132,7 @@ struct CustomOpts {
     /// Additional time to wait in before hook.
     #[arg(
         long,
-        value_parser = humantime::parse_duration,
+        value_parser = cucumber::duration::parse_duration,
     )]
     pre_pause: Option<Duration>,
 }
@@ -167,7 +166,6 @@ async fn main() {
 # extern crate clap;
 # extern crate cucumber;
 # extern crate futures;
-# extern crate humantime;
 # extern crate tokio;
 #
 # use std::time::Duration;
@@ -227,7 +225,7 @@ struct Smoke {
     /// Additional time to wait in before hook.
     #[arg(
         long,
-        value_parser = humantime::parse_duration,
+        value_parser = cucumber::duration::parse_duration,
     )]
     pre_pause: Option<Duration>,
 }

@@ -65,7 +65,7 @@ use super::compose::Empty;
 ///     /// Additional time to wait in before hook.
 ///     #[arg(
 ///         long,
-///         value_parser = humantime::parse_duration,
+///         value_parser = cucumber::duration::parse_duration,
 ///     )]
 ///     pre_pause: Option<Duration>,
 /// }
