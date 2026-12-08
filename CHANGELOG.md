@@ -14,6 +14,12 @@ All user visible changes to `cucumber` crate will be documented in this file. Th
 ### BC Breaks
 
 - Bumped up [MSRV] to 1.87 to get rid of `once_cell` crate, for `#[expect]` attribute usage, and because of migration to 2024 edition. ([4010c1ad], [f1307038], [b46930c3], [9705253b], [0c7dfc3c])
+- Bumped up [MSRV] to 1.88, as the minimum supported `gherkin` 0.15 requires it.
+- Bumped up [MSRV] to 1.99, the latest stable Rust.
+- Bumped up minimum supported `serde_json` version to 1.0.93, as earlier ones cannot serialize 128-bit integers used by the JSON writer.
+- Bumped up minimum supported `inventory` version to 0.3.8, as earlier ones register no `Step`s at all on a modern toolchain, leaving every `Step` unmatched.
+- Bumped up the minimum supported versions that were declared below what this crate actually builds and runs with, and so were never exercised: `pin-project` to 1.0.2, `serde` to 1.0.220, `tracing` to 0.1.21, and, for `cucumber-codegen`, `proc-macro2` to 1.0.83, `quote` to 1.0.35, `regex` to 1.9 and `syn` to 2.0.87.
+- Bumped up `junit-report` dependency to 0.9, whose types are exposed by `writer::junit`, so that it pulls in a `quick-xml` free of [RUSTSEC-2026-0194](https://rustsec.org/advisories/RUSTSEC-2026-0194) and [RUSTSEC-2026-0195](https://rustsec.org/advisories/RUSTSEC-2026-0195).
 - Replaced `Arc` with `PartialEq`/`Hash` pointer-optimized `Source` in `event`s: ([#352])
     - `Source<gherkin::Feature>` in `event::Cucumber::Feature`.
     - `Source<gherkin::Rule>` in `event::Feature::Rule`.
@@ -25,12 +31,18 @@ All user visible changes to `cucumber` crate will be documented in this file. Th
     - `event::Scenario::step_started()`, `event::Scenario::step_passed()` and `event::Scenario::step_skipped()`.
     - `event::Scenario::background_step_started()`, `event::Scenario::background_step_passed()` and `event::Scenario::background_step_skipped()`.
 - Kept only currently executed row of `Examples` table in expanded `Scenario Outline`s. ([#371], [#369])
+- Restored upstream `Scenario` semantics, changing the `event`s a `Scenario` emits:
+    - A `Step` matching no function is `event::Step::Skipped` again, rather than `event::Step::Failed` with a `StepError::NotFound`. Use `WriterExt::fail_on_skipped()` to fail on it.
+    - A failing or skipped `Step` ends its `Scenario`: the `Step`s after it are neither run nor reported as skipped, so a `Scenario` emits exactly one terminal `Step` event.
+    - `event::Scenario::Hook(HookType::After, _)` events are emitted after the failure event of whatever ended the `Scenario`, instead of before it.
+- Fixed precedence of operations in tag expressions to align with upstream, by upgrading [`gherkin`] crate to 0.16 version. ([0d544772], [gherkin#52], [gherkin#51])
 
 ### Added
 
 - Enhanced event system with proper metadata integration for improved observability and debugging capabilities.
 - Comprehensive step failure handling methods for better error context and recovery.
 - Modular step builder infrastructure for enterprise-scale BDD architectures.
+- `CUCUMBER_FILTER_TAGS` environment variable support. ([#372])
 
 ### Changed
 
@@ -40,17 +52,42 @@ All user visible changes to `cucumber` crate will be documented in this file. Th
   - This affects debug output parsing and external tools that consume step event output
 - Updated all test output files to use canonical struct variant format
 - Enhanced `send_event_with_meta` to properly wrap events with execution context metadata
+- Upgraded [`itertools`] crate from 0.14 to 0.15 version. ([#396])
+- Upgraded [`rand`] crate from 0.9 to 0.10 version. ([#392])
+- Upgraded [`cucumber-expressions`] crate from 0.4 to 0.5 version. ([a4cbd3d2])
+- Upgraded [`gherkin`] crate from 0.15 to 0.16 version. ([0d544772])
+- Allowed `And`-like and `But`-like keywords at the beginning of `Scenario`, automatically considering them as `Given`-type steps. ([gherkin#53])
+- Upgraded `base64` crate from 0.22 to 0.23 version.
+- Upgraded `sealed` crate from 0.6 to 0.7 version.
 
 ### Fixed
 
 - Performance degradation on large `.feature` files. ([#352], [#331])
+- `World` missing from `event::Step::Failed` and `event::Scenario::Hook(_, Hook::Failed)`, which stripped the `World` state a failure happened in from every `Writer`s output.
+- `HookType::After` hook being skipped when the `HookType::Before` hook panicked, leaking whatever that hook had already set up.
+- `event::Scenario::Finished` being emitted twice when a `World` failed to be created.
+- `Scenario` logs being attributed to a root `after hook` span instead of `scenario:after hook`, because the `HookType::After` hook ran outside its `Scenario`s span.
+- `writer::Libtest` doubling the space between a `Step`s keyword and its value.
 - Test output format inconsistencies between implementation and expected outputs
 - Missing metadata context in event transmission for debugging and observability
+- Incorrectly disallowed spaces inside placeholders for `Examples`. ([#388], [#387])
+- `clippy::trivial_regex` lint triggering on `#[given]`/`#[when]`/`#[then]` steps without regular expression. ([#384])
 
 [#331]: /../../issues/331
 [#352]: /../../pull/352
 [#369]: /../../issues/369
 [#371]: /../../pull/371
+[#372]: /../../pull/372
+[#384]: /../../pull/384
+[#387]: /../../issues/387
+[#388]: /../../pull/388
+[#392]: /../../pull/392
+[#396]: /../../pull/396
+[0d544772]: /../../commit/0d5447723a6158c19dbdde43481edf2b57e1be32
+[a4cbd3d2]: /../../commit/a4cbd3d282fe8e01f05609eabea6410c0e2b46a3
+[gherkin#51]: https://github.com/cucumber-rs/gherkin/issues/51
+[gherkin#52]: https://github.com/cucumber-rs/gherkin/pull/52
+[gherkin#53]: https://github.com/cucumber-rs/gherkin/pull/53
 [0c7dfc3c]: /../../commit/0c7dfc3c80f0f58ce9a52f252485d1d14e6eb0ed
 [4010c1ad]: /../../commit/4010c1ad6a53d6b7f0b28cefea73c8c13e880e9f
 [9705253b]: /../../commit/9705253bda5caadfe3eea91f50420222158dd944
@@ -832,8 +869,11 @@ All user visible changes to `cucumber` crate will be documented in this file. Th
 
 
 [`clap`]: https://docs.rs/clap
+[`cucumber-expressions`]: https://docs.rs/cucumber-expressions
 [`gherkin`]: https://docs.rs/gherkin
 [`gherkin_rust`]: https://docs.rs/gherkin_rust
+[`itertools`]: https://docs.rs/itertools
+[`rand`]: https://docs.rs/rand
 [`tracing`]: https://docs.rs/tracing
 
 [Cargo feature]: https://doc.rust-lang.org/cargo/reference/features.html
