@@ -176,6 +176,7 @@ pub mod cli;
 pub mod cucumber;
 mod cucumber_ext;
 pub mod data_table;
+pub mod duration;
 pub mod error;
 pub mod event;
 pub mod feature;

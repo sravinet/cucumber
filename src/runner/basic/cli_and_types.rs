@@ -9,6 +9,7 @@ use futures::future::LocalBoxFuture;
 use gherkin::tagexpr::TagOperation;
 
 use crate::{
+    duration::parse_duration,
     event::{self, Retries},
     tag::Ext as _,
 };
@@ -45,7 +46,7 @@ pub struct Cli {
     #[arg(
         long,
         value_name = "duration",
-        value_parser = humantime::parse_duration,
+        value_parser = parse_duration,
         verbatim_doc_comment,
         global = true,
     )]
@@ -128,7 +129,7 @@ impl RetryOptions {
                     let after = rest.strip_prefix(".after").and_then(|after| {
                         let after = after.strip_prefix('(')?;
                         let (dur, _) = after.split_once(')')?;
-                        humantime::parse_duration(dur).ok()
+                        parse_duration(dur).ok()
                     });
 
                     (num, after)

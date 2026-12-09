@@ -10,7 +10,7 @@ struct CustomCli {
     #[arg(
         long,
         default_value = "10ms",
-        value_parser = humantime::parse_duration,
+        value_parser = cucumber::duration::parse_duration,
     )]
     pause: Duration,
 }
