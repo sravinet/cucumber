@@ -1,4 +1,4 @@
-# Tenant `captain` on Artify, where `.github/workflows/publish-crates.yml`
+# Tenant `captain` on Artify, where `.github/workflows/release.yml`
 # publishes this fork. Cargo identifies a registry by its index URL, so this
 # must be the spelling every CaptainEmpower repository uses. Only
 # `cargo package`/`cargo publish` read it; building and testing never do.

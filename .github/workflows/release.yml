@@ -1,4 +1,4 @@
-name: publish-crates
+name: release
 
 # Publishes `cucumber-codegen` and then `cucumber` from this fork to the
 # private Artify tenant `captain` (cargo.artify.monster/t/captain), so
@@ -12,7 +12,7 @@ name: publish-crates
 #
 # **No stored registry credential.** The job exchanges its GitHub OIDC
 # identity for a short-lived token (CaptainEmpower/artify-action). The tenant's
-# trust binding for sravinet/cucumber names this file at `refs/tags/captain-v*`
+# trust binding for sravinet/cucumber names this file (release.yml) at `refs/tags/captain-v*`
 # as its only write workflow; without that binding the exchange is refused and
 # nothing is published.
 #
@@ -26,7 +26,7 @@ on:
 concurrency:
   # One publish per tag, never cancelled: a cancelled upload leaves a version
   # that may or may not exist.
-  group: publish-crates-${{ github.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
