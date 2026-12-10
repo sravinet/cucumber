@@ -70,6 +70,21 @@ jobs:
           fi
           echo "VERSION=${tagged}" >> "$GITHUB_ENV"
 
+      - name: cucumber must take cucumber-codegen from captain
+        # Without `registry = "captain"` on that dependency, the published
+        # `cucumber` resolves upstream's `cucumber-codegen` from crates.io,
+        # which is what 0.21.1 shipped. `cargo metadata` reports `null` for a
+        # crates.io dependency, so anything but the captain index stops here.
+        run: |
+          set -euo pipefail
+          reg="$(cargo metadata --format-version 1 --no-deps \
+            | jq -r '.packages[] | select(.name=="cucumber") | .dependencies[] | select(.name=="cucumber-codegen") | .registry')"
+          echo "cucumber-codegen registry: ${reg}"
+          if [ "${reg}" != "sparse+https://cargo.artify.monster/t/captain/" ]; then
+            echo "::error::cucumber's cucumber-codegen dependency must name registry = \"captain\" (got ${reg})"
+            exit 1
+          fi
+
       - name: Package cucumber-codegen (builds from its own tarball)
         # `--registry captain` is required, not decoration: with
         # `publish = ["captain"]`, a bare `cargo package` refuses the crate.

@@ -1,6 +1,6 @@
 [package]
 name = "cucumber"
-version = "0.21.1"
+version = "0.21.2"
 edition = "2024"
 rust-version = "1.99"
 # Publishes only to Artify tenant `captain`: a `cargo publish` that forgot
@@ -87,7 +87,9 @@ smart-default = "0.7.1"
 
 # "macros" feature dependencies.
 anyhow = { version = "1.0.58", optional = true }
-cucumber-codegen = { version = "=0.21.1", path = "./codegen", optional = true }
+# `registry = "captain"`: builds use the path; the published crate must resolve
+# the fork's codegen from captain, not upstream's from crates.io (0.21.1 did).
+cucumber-codegen = { version = "=0.21.2", path = "./codegen", registry = "captain", optional = true }
 cucumber-expressions = { version = "0.5", features = ["into-regex"], optional = true }
 inventory = { version = "0.3.8", optional = true }
 
