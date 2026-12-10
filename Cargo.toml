@@ -3,6 +3,9 @@ name = "cucumber"
 version = "0.21.1"
 edition = "2024"
 rust-version = "1.99"
+# Publishes only to Artify tenant `captain`: a `cargo publish` that forgot
+# `--registry` fails instead of reaching crates.io, where upstream owns the name.
+publish = ["captain"]
 description = """\
     Cucumber testing framework for Rust, with async support. \
     Fully native, no external test runners or dependencies.\

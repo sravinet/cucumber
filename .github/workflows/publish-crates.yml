@@ -1,0 +1,122 @@
+name: publish-crates
+
+# Publishes `cucumber-codegen` and then `cucumber` from this fork to the
+# private Artify tenant `captain` (cargo.artify.monster/t/captain), so
+# CaptainEmpower repositories can depend on the fork by registry version
+# instead of by git rev. Modelled on gents-camel's publish-camel-core.yml.
+#
+# **Tag-triggered, never push-to-main.** A published version is what every
+# consumer resolves, and yanking does not un-download it, so publishing is a
+# deliberate act by whoever pushes a `captain-v<version>` tag. The prefix keeps
+# these tags apart from upstream's `v*` release tags.
+#
+# **No stored registry credential.** The job exchanges its GitHub OIDC
+# identity for a short-lived token (CaptainEmpower/artify-action). The tenant's
+# trust binding for sravinet/cucumber names this file at `refs/tags/captain-v*`
+# as its only write workflow; without that binding the exchange is refused and
+# nothing is published.
+#
+# Both manifests declare `publish = ["captain"]`, so the `--registry` flag
+# below is belt and braces, not the control.
+on:
+  push:
+    tags:
+      - "captain-v*"
+
+concurrency:
+  # One publish per tag, never cancelled: a cancelled upload leaves a version
+  # that may or may not exist.
+  group: publish-crates-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # The OIDC token is the credential; Artify decides what this identity may do.
+  id-token: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+  # Dependencies come from crates.io; only the publish target is `captain`.
+  CARGO_REGISTRY_DEFAULT: crates-io
+
+jobs:
+  publish:
+    name: cargo publish (captain)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+
+      - name: Tag must match both manifest versions
+        # A tag saying one version that publishes another is a lie the
+        # registry will accept. Compare before uploading anything.
+        run: |
+          set -euo pipefail
+          tagged="${GITHUB_REF_NAME#captain-v}"
+          main="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          codegen="$(grep -m1 '^version' codegen/Cargo.toml | cut -d'"' -f2)"
+          echo "tag=${tagged} cucumber=${main} cucumber-codegen=${codegen}"
+          if [ "${main}" != "${tagged}" ] || [ "${codegen}" != "${tagged}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match cucumber ${main} / cucumber-codegen ${codegen}"
+            exit 1
+          fi
+          echo "VERSION=${tagged}" >> "$GITHUB_ENV"
+
+      - name: Package cucumber-codegen (builds from its own tarball)
+        # `--registry captain` is required, not decoration: with
+        # `publish = ["captain"]`, a bare `cargo package` refuses the crate.
+        # `cucumber` is not packaged here: its `cucumber-codegen` dependency is
+        # resolved against the publish registry, so it can only be verified
+        # once `cucumber-codegen` is uploaded, which `cargo publish` does below.
+        run: cargo package -p cucumber-codegen --registry captain
+
+      # The write token is minted immediately before the step that uses it and
+      # handed to that step alone through its `env:`; it is never exported to
+      # $GITHUB_ENV. It carries packages:read as well, because `cargo publish`
+      # of `cucumber` re-resolves `cucumber-codegen` from the registry.
+      - name: Mint a write token (output only)
+        id: write-token
+        uses: CaptainEmpower/artify-action@f38b999796f7f440c54c6331ddd5f8a79bb2d053
+        with:
+          ecosystem: cargo
+          registry-url: https://cargo.artify.monster
+          token-mode: exchange
+          scopes: packages:read packages:write
+          ttl-seconds: "900"
+          export: "false"
+
+      - name: Check the exchange returned a token
+        env:
+          ARTIFY_MINTED_TOKEN: ${{ steps.write-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ARTIFY_MINTED_TOKEN" ]; then
+            echo "::error::artify exchange returned no token (is the trust binding for sravinet/cucumber in place?)"
+            exit 1
+          fi
+          echo "::add-mask::$ARTIFY_MINTED_TOKEN"
+
+      - name: Publish cucumber-codegen, then cucumber
+        # A version already on the registry is skipped, never overwritten, so a
+        # re-run after a partial failure finishes the job instead of failing it.
+        env:
+          CARGO_REGISTRIES_CAPTAIN_TOKEN: ${{ steps.write-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          for crate in cucumber-codegen cucumber; do
+            out="$(cargo publish -p "$crate" --registry captain 2>&1)" && { echo "$out"; continue; }
+            echo "$out"
+            if grep -qiE "already (exists|uploaded)" <<<"$out"; then
+              echo "::notice::$crate $VERSION is already on captain; skipped"
+              continue
+            fi
+            exit 1
+          done
