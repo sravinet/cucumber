@@ -3,6 +3,9 @@ name = "cucumber-codegen"
 version = "0.21.1" # should be the same as main crate version
 edition = "2024"
 rust-version = "1.99"
+# Publishes only to Artify tenant `captain`: a `cargo publish` that forgot
+# `--registry` fails instead of reaching crates.io, where upstream owns the name.
+publish = ["captain"]
 description = "Code generation for `cucumber` crate."
 license = "MIT OR Apache-2.0"
 authors = [
